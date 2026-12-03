@@ -21,6 +21,8 @@ Adds these defaults on top of merge-csv.py:
   --email-col "Email Address"
   --linkedin-col "URL"
   --org-col "Company"
+  --title-col "Position"
+  --overwrite-changed   (a re-export reflects job changes: company/title are replaced)
   --summary-cols Position "Connected On"
   --how-known "LinkedIn connection (imported <today>)."
   --source-label "LinkedIn export"
@@ -144,6 +146,8 @@ def main():
             "--email-col", "Email Address",
             "--linkedin-col", "URL",
             "--org-col", "Company",
+            "--title-col", "Position",
+            "--overwrite-changed",
             "--summary-cols", "Position", "Connected On",
             "--how-known", how_known,
             "--source-label", "LinkedIn export",
