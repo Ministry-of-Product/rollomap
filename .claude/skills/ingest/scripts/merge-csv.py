@@ -73,11 +73,13 @@ def build_create(row, args):
     phone = cell(row, args.phone_col)
     linkedin = cell(row, args.linkedin_col) or None
     org = cell(row, args.org_col) or None
+    title = cell(row, args.title_col) or None
     summary = build_summary(row, args.summary_cols or [])
     body = {
         "display_name": display,
         "primary_email": email,
         "company": org,
+        "title": title,
         "linkedin_url": linkedin if linkedin and linkedin.startswith("http") else None,
         "summary": summary,
         "how_known": args.how_known,
@@ -93,6 +95,7 @@ def build_patch(existing, row, args):
     phone = cell(row, args.phone_col)
     linkedin = cell(row, args.linkedin_col)
     org = cell(row, args.org_col)
+    title = cell(row, args.title_col)
     csv_summary = build_summary(row, args.summary_cols or [])
     first = cell(row, args.first_col)
     last = cell(row, args.last_col)
@@ -111,8 +114,12 @@ def build_patch(existing, row, args):
         known_phones.append(phone)
     if linkedin and linkedin.startswith("http") and not existing.get("linkedin_url"):
         body["linkedin_url"] = linkedin
-    if org and not existing.get("company"):
-        body["company"] = org
+    # Fill empty company/title; with --overwrite-changed, also replace a
+    # differing value (e.g. a LinkedIn re-export after someone changed jobs).
+    for field, val in (("company", org), ("title", title)):
+        cur = (existing.get(field) or "").strip()
+        if val and (not cur or (args.overwrite_changed and cur != val)):
+            body[field] = val
     if csv_summary:
         existing_summary = (existing.get("summary") or "").strip()
         if csv_summary not in existing_summary:
@@ -139,6 +146,10 @@ def main():
     ap.add_argument("--secondary-email-col", help="column with secondary email")
     ap.add_argument("--linkedin-col", help="column with LinkedIn URL")
     ap.add_argument("--org-col", help="column with organization / company")
+    ap.add_argument("--title-col", help="column with job title / position")
+    ap.add_argument("--overwrite-changed", action="store_true",
+                    help="overwrite existing company/title when the CSV value differs "
+                         "(previous values are recorded in the log for rollback)")
     ap.add_argument("--phone-col", help="column with phone number")
     ap.add_argument("--summary-cols", nargs="*", default=[],
                     help="one or more columns whose contents go into summary")
@@ -218,6 +229,7 @@ def main():
                 log["updated"].append({
                     "id": hit["id"], "name": result["person"]["display_name"],
                     "match_reason": reason, "fields_changed": list(body.keys()),
+                    "previous": {k: hit.get(k) for k in body},
                 })
                 print(f"PATCH {hit['display_name']:35s} via {reason}  {list(body.keys())}")
             else:
